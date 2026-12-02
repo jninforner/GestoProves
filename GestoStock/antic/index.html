@@ -84,6 +84,17 @@ dialog.sheet-dialog::backdrop{background:#11183180}
 [role="button"],summary,label[for],input[type="checkbox"],input[type="radio"],select,.pick-btn{cursor:pointer}
 [role="button"][aria-disabled="true"]{cursor:default}
 @media (hover:hover){[role="button"]:not([aria-disabled="true"]):hover{background:var(--soft)}}
+/* Creueta per esborrar un camp de text (ESTIL.md → Creueta per esborrar; la posa shared/clear.js). Cercle gris amb una × blanca, com a l'iPhone. */
+input[type=search]::-webkit-search-cancel-button,input[type=search]::-webkit-search-decoration{-webkit-appearance:none;appearance:none}
+input.gesto-clear{padding-right:40px !important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='10' fill='%238e95ad'/%3E%3Cpath d='M6.5 6.5l7 7M13.5 6.5l-7 7' stroke='%23fff' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") !important;background-repeat:no-repeat !important;background-position:right 11px center !important;background-size:20px 20px !important}
+/* Nansa d'arrossegament per canviar l'ordre d'una llista (ESTIL.md → Ordenar arrossegant; la fa shared/sort.js, gestoHandle).
+   Tres ratlles grises, sense vora ni fons; zona de 44×44 px perquè es pugui agafar bé amb el dit. */
+button.gesto-handle{flex:none;min-width:0;width:44px;height:44px;min-height:44px;margin:-4px 0;padding:0;border:0;border-radius:10px;background:none;box-shadow:none;color:var(--mu);cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;display:inline-grid;place-items:center}
+button.gesto-handle:hover{background:var(--soft);color:var(--tx)}
+button.gesto-handle svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;pointer-events:none}
+.gesto-dragging{position:relative;z-index:5;background:var(--surface);box-shadow:0 8px 22px rgba(0,0,0,.2);border-radius:10px;opacity:.97}
+.gesto-dragging button.gesto-handle,html.gesto-sorting,html.gesto-sorting *{cursor:grabbing !important}
+html.gesto-sorting{-webkit-user-select:none;user-select:none}
 
 /* ===== GestoStock: només el que és propi. Colors, tipografia, botons, camps, targetes, fitxes i botons d'icona
    són de shared/colors.css i shared/base.css (comuns amb GestoCatalog, GestoTips i GestoAdmin). ===== */
@@ -267,10 +278,11 @@ details.new-form[open]>summary{margin-bottom:10px}
 #status:empty{display:none}
 #status{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:1000;width:max-content;max-width:min(600px,calc(100% - 24px));margin:0;padding:12px 16px;border-radius:12px;background:var(--surface);color:var(--tx);border:1px solid var(--border);box-shadow:0 8px 28px #11183140;font-weight:600;cursor:pointer}
 #status.error{color:var(--red);border-color:var(--red)}
-/* Camps obligatoris: asterisc vermell al costat del nom (vegeu ESTIL.md → Camps obligatoris). */
-.req-mark::after{content:"*";content:"*" / "";margin-left:3px;color:var(--red);font-weight:700}
-label.req-mark{grid-auto-flow:column;justify-content:start;align-items:baseline}
-label.req-mark::after{margin-left:0}
+/* Camps obligatoris: asterisc vermell al costat del nom (vegeu ESTIL.md → Camps obligatoris).
+   .req-mark el posa sol shared/notices.js; .req-fixed es posa a mà al nom d'un botó o cercador obligatori. */
+.req-mark::after,.req-fixed::after{content:"*";content:"*" / "";margin-left:3px;color:var(--red);font-weight:700}
+label.req-mark,label.req-fixed:not(:has(input,select,textarea)){grid-auto-flow:column;justify-content:start;align-items:baseline}
+label.req-mark::after,label.req-fixed:not(:has(input,select,textarea))::after{margin-left:0}
 
 /* Lliscar (ESTIL.md): cap a l'esquerra elimina (vermell); cap a la dreta arxiva o recupera (blau) */
 .swipe{position:relative;overflow:hidden;touch-action:pan-y;-webkit-user-select:none;user-select:none}
@@ -542,10 +554,180 @@ gestoBrand();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => scan(document));
 })();
 
+// Creueta (×) per esborrar el que s'ha escrit en un camp de text (ESTIL.md → Creueta per esborrar).
+// Totes les apps Gesto: va dins de headerJs (shared/header.mjs) i, a Gestorant, a build.mjs. L'estil és a shared/base.css (.gesto-clear).
+// Surt a la dreta dels camps de cerca i de text d'una línia mentre tenen el cursor i hi ha alguna cosa escrita.
+// En prémer-la, el camp es buida, es queda amb el cursor (el teclat no es tanca) i rep els esdeveniments «input» i «change»,
+// com si s'hagués esborrat a mà (així les llistes es tornen a filtrar). Un camp amb data-no-clear no la porta.
+(function gestoClear() {
+  if (window.gestoClearReady) return;
+  window.gestoClearReady = true;
+  const zone = 40; // amplada (px) de la zona de la creueta, a la dreta del camp
+  const clearable = el => el instanceof HTMLInputElement && !el.readOnly && !el.disabled && !el.hasAttribute('data-no-clear') &&
+    ['search','text','email','tel','url'].includes(el.type) && !['decimal','numeric'].includes(el.inputMode) && el.offsetWidth >= 120;
+  const update = el => {
+    if (!(el instanceof HTMLInputElement)) return;
+    el.classList.toggle('gesto-clear', clearable(el) && el === document.activeElement && el.value !== '');
+  };
+  const inZone = (el, event) => {
+    const box = el.getBoundingClientRect();
+    return event.clientX >= box.right - zone && event.clientX <= box.right;
+  };
+  ['focusin','input','keyup','change'].forEach(type => document.addEventListener(type, event => update(event.target), true));
+  document.addEventListener('focusout', event => {
+    if (event.target instanceof HTMLInputElement) event.target.classList.remove('gesto-clear');
+  }, true);
+  document.addEventListener('click', event => {
+    const el = event.target;
+    if (!(el instanceof HTMLInputElement) || !el.classList.contains('gesto-clear') || !inZone(el, event)) return;
+    event.preventDefault();
+    el.value = '';
+    el.focus();
+    el.dispatchEvent(new Event('input', {bubbles:true}));
+    el.dispatchEvent(new Event('change', {bubbles:true}));
+    update(el);
+  }, true);
+  // Amb el ratolí, la mà surt només a sobre de la creueta.
+  document.addEventListener('mousemove', event => {
+    const el = event.target;
+    if (el instanceof HTMLInputElement && el.classList.contains('gesto-clear')) el.style.cursor = inZone(el, event) ? 'pointer' : '';
+  }, true);
+})();
+
+// Nansa d'arrossegament (≡) per canviar l'ordre d'una llista (ESTIL.md → Ordenar arrossegant).
+// Totes les apps Gesto: va dins de headerJs (shared/header.mjs) i, a Gestorant, a build.mjs. L'estil és a shared/base.css (.gesto-handle).
+//
+// Com es fa servir:
+//  - La llista (el pare directe dels elements que es mouen) porta l'atribut data-sort-list.
+//  - Cada element porta, en algun lloc a dins, la nansa: gestoHandle(id, nom) (un botó amb data-sort-handle i data-sort-id).
+//  - En deixar anar (o amb les fletxes del teclat), si l'ordre ha canviat, la llista rep l'esdeveniment «gesto-sort»
+//    (bombolleja) amb detail.ids = els data-sort-id de totes les nanses de la llista, en l'ordre nou.
+//  - Les llistes es poden posar una dins de l'altra (per exemple, subcategories dins de la seva categoria): cada nansa
+//    mou l'element de la llista més propera, i l'element es mou amb tot el que porta a dins.
+//  - Si la llista és dins d'un formulari i l'ordre es llegeix en desar, no cal escoltar l'esdeveniment.
+// Amb el dit: es prem la nansa i s'arrossega (la pàgina no es desplaça mentre); si s'arriba a dalt o a baix, es desplaça sola.
+function gestoHandle(id, name) {
+  const attr = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+  return '<button type="button" class="gesto-handle" data-sort-handle data-no-swipe data-sort-id="'+attr(id)+'" title="Arrossega per canviar l’ordre" aria-label="Mou '+attr(name)+' (fletxes amunt i avall)">'+
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>';
+}
+(function gestoSort() {
+  if (window.gestoSortReady) return;
+  window.gestoSortReady = true;
+  let drag = null;
+  // L'element de la llista que conté la nansa (fill directe de la llista).
+  const itemOf = handle => {
+    const list = handle.closest('[data-sort-list]');
+    let item = handle;
+    while (item && item.parentElement !== list) item = item.parentElement;
+    return list && item ? {list, item} : null;
+  };
+  const siblings = item => [...item.parentElement.children].filter(child => child.querySelector('[data-sort-handle]'));
+  const idsOf = list => [...list.querySelectorAll('[data-sort-handle]')].map(handle => handle.dataset.sortId);
+  const midY = element => { const r = element.getBoundingClientRect(); return r.top + r.height/2; };
+  // El que es desplaça: el primer pare amb barra de desplaçament (un panell, un diàleg) o la pàgina.
+  const scrollerOf = element => {
+    for (let el = element.parentElement; el && el !== document.body; el = el.parentElement) {
+      const style = getComputedStyle(el);
+      if (/(auto|scroll)/.test(style.overflowY) && el.scrollHeight > el.clientHeight) return el;
+    }
+    return document.scrollingElement || document.documentElement;
+  };
+  const notify = (list, item) => {
+    const ids = idsOf(list);
+    if (ids.join('\u0000') === drag?.before || ids.join('\u0000') === item.dataset.sortBefore) return;
+    list.dispatchEvent(new CustomEvent('gesto-sort', {bubbles:true, detail:{ids, item}}));
+  };
+  // Col·loca l'element sota el dit: passa per sobre de les veïnes quan el dit en supera la meitat.
+  const place = () => {
+    const {item, grab, y} = drag;
+    let sibling;
+    const prev = el => { do el = el.previousElementSibling; while (el && !el.querySelector('[data-sort-handle]')); return el; };
+    const next = el => { do el = el.nextElementSibling; while (el && !el.querySelector('[data-sort-handle]')); return el; };
+    while ((sibling = prev(item)) && y - grab < midY(sibling)) sibling.before(item);
+    while ((sibling = next(item)) && y - grab + item.offsetHeight > midY(sibling)) sibling.after(item);
+    const natural = item.getBoundingClientRect().top - drag.shift;
+    drag.shift = y - grab - natural;
+    item.style.transform = 'translateY('+drag.shift+'px)';
+  };
+  // Desplaçament automàtic mentre el dit és a prop de la vora de dalt o de baix.
+  const autoScroll = () => {
+    if (!drag) return;
+    const box = drag.scroller === (document.scrollingElement || document.documentElement) ? {top:0, bottom:window.innerHeight} : drag.scroller.getBoundingClientRect();
+    const edge = 60, speed = 14;
+    const step = drag.y < box.top + edge ? -speed : drag.y > box.bottom - edge ? speed : 0;
+    if (step) {
+      const before = drag.scroller.scrollTop;
+      drag.scroller.scrollTop += step;
+      if (drag.scroller.scrollTop !== before) place();
+    }
+    drag.frame = requestAnimationFrame(autoScroll);
+  };
+  document.addEventListener('pointerdown', event => {
+    const handle = event.target.closest?.('[data-sort-handle]');
+    if (!handle || drag || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    const found = itemOf(handle);
+    if (!found || siblings(found.item).length < 2) return;
+    event.preventDefault();
+    try { handle.setPointerCapture(event.pointerId); } catch { /* sense captura, també funciona */ }
+    const {list, item} = found;
+    drag = {handle, list, item, pointer:event.pointerId, grab:event.clientY - item.getBoundingClientRect().top, y:event.clientY, shift:0,
+      before:idsOf(list).join('\u0000'), scroller:scrollerOf(list)};
+    item.classList.add('gesto-dragging');
+    document.documentElement.classList.add('gesto-sorting');
+    drag.frame = requestAnimationFrame(autoScroll);
+  });
+  document.addEventListener('pointermove', event => {
+    if (!drag || event.pointerId !== drag.pointer) return;
+    event.preventDefault();
+    drag.y = event.clientY;
+    place();
+  }, {passive:false});
+  // A l'iPhone, si el dit comença a la nansa, la pàgina no s'ha de desplaçar.
+  document.addEventListener('touchmove', event => { if (drag) event.preventDefault(); }, {passive:false});
+  const end = event => {
+    if (!drag || event.pointerId !== drag.pointer) return;
+    const {item, list, frame} = drag;
+    cancelAnimationFrame(frame);
+    item.classList.remove('gesto-dragging');
+    item.style.transform = '';
+    document.documentElement.classList.remove('gesto-sorting');
+    notify(list, item);
+    drag = null;
+  };
+  document.addEventListener('pointerup', end);
+  document.addEventListener('pointercancel', end);
+  // La nansa no obre la fila on és (la fila sovint es pot prémer).
+  document.addEventListener('click', event => {
+    if (event.target.closest?.('[data-sort-handle]')) { event.preventDefault(); event.stopPropagation(); }
+  }, true);
+  // Teclat: amb la nansa seleccionada, fletxes amunt i avall.
+  document.addEventListener('keydown', event => {
+    const handle = event.target.closest?.('[data-sort-handle]');
+    if (!handle || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const found = itemOf(handle);
+    if (!found) return;
+    const {list, item} = found;
+    const all = siblings(item), i = all.indexOf(item), j = i + (event.key === 'ArrowUp' ? -1 : 1);
+    if (j < 0 || j >= all.length) return;
+    item.dataset.sortBefore = idsOf(list).join('\u0000');
+    if (j < i) all[j].before(item); else all[j].after(item);
+    handle.focus();
+    notify(list, item);
+    delete item.dataset.sortBefore;
+    // Si l'app torna a pintar la llista, la nansa continua seleccionada.
+    const id = handle.dataset.sortId;
+    requestAnimationFrame(() => { if (!handle.isConnected) document.querySelector('[data-sort-handle][data-sort-id="'+CSS.escape(id)+'"]')?.focus(); });
+  }, true);
+})();
+
 // Avisos flotants comuns de les apps Gesto (vegeu ESTIL.md → Avisos i errors). Els fan servir GestoCatalog, GestoTips, GestoAdmin i GestoStock.
 // Funciona sobre l'element #status: els d'èxit marxen sols als 6 segons; els d'error (classe .error) i els importants (classe .keep) es queden fins que es premen.
 // Si hi ha un <dialog> obert, l'avís s'hi mou perquè no quedi tapat. Els camps obligatoris buits avisen aquí, sense la bombolla del navegador.
 // Camps obligatoris (ESTIL.md → Camps obligatoris): tot camp amb `required` rep sol un asterisc vermell (.req-mark) al costat del seu nom.
+// Si el que s'ha de triar no és un camp normal (un botó que obre un cercador), el text del seu nom porta la classe `req-fixed` (asterisc fix).
 
 // Etiqueta d'un camp: la <label> que l'envolta, la <label for> o la que té just abans.
 function fieldLabel(field) {
