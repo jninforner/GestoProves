@@ -357,12 +357,22 @@ gestoBrand();
     const input = event.target;
     if (!(input instanceof HTMLInputElement) || input.dataset.decimal === undefined) return;
     const text = native.get.call(input);
-    if (text.includes('.')) {
-      const start = input.selectionStart, end = input.selectionEnd;
-      native.set.call(input, text.replace(/\./g, ','));
-      try { input.setSelectionRange(start, end); } catch (error) {}
+    // Només xifres, una coma i el signe menys: les lletres i la resta no s'hi poden escriure (Gestorant 0.68.13, Joan).
+    const clean = t => t.replace(/\./g, ',').replace(/[^\d,\-]/g, '');
+    const fixed = clean(text);
+    if (fixed !== text) {
+      const start = input.selectionStart;
+      const before = clean(text.slice(0, start ?? text.length)).length;
+      native.set.call(input, fixed);
+      try { input.setSelectionRange(before, before); } catch (error) {}
     }
     check(input);
+  }, true);
+
+  // Els camps de números enters (type="number" que no passen a text) tampoc accepten lletres (Safari les deixa escriure).
+  document.addEventListener('beforeinput', event => {
+    const input = event.target;
+    if (input instanceof HTMLInputElement && input.type === 'number' && typeof event.data === 'string' && /[^\d.,\-]/.test(event.data)) event.preventDefault();
   }, true);
 
   // new FormData(form): els camps decimals s'envien amb punt, com abans.
