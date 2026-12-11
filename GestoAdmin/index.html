@@ -384,6 +384,11 @@ details.order-category[open]>summary{border-radius:11px 11px 0 0}
 .req-mark::after,.req-fixed::after{content:"*";content:"*" / "";margin-left:3px;color:var(--red);font-weight:700}
 label.req-mark,label.req-fixed:not(:has(input,select,textarea)){grid-auto-flow:column;justify-content:start;align-items:baseline}
 label.req-mark::after,label.req-fixed:not(:has(input,select,textarea))::after{margin-left:0}
+/* Mòbils plegables oberts (pantalla partida en dues meitats, una a cada costat del plec):
+   l'avís va al mig de la meitat dreta perquè el plec no el talli (vegeu ESTIL.md → Avisos i errors). */
+@media (horizontal-viewport-segments:2){
+  #status{left:calc((env(viewport-segment-left 1 0) + env(viewport-segment-right 1 0)) / 2);max-width:calc(env(viewport-segment-width 1 0) - 24px)}
+}
 
 /* Lliscar (ESTIL.md): cap a l'esquerra elimina (vermell); cap a la dreta arxiva o recupera (blau) */
 .swipe{position:relative;overflow:hidden;touch-action:pan-y;-webkit-user-select:none;user-select:none}
